@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="description"
+        content="Learning from Failures: Verified Edit Distillation (VEDI) - post-training variable-length diffusion language models on verified edits of their own failures.">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Learning from Failures: Verified Edit Distillation for Variable-Length Diffusion Language Models</title>
+
+  <link href="https://fonts.googleapis.com/css?family=Google+Sans|Noto+Sans|Castoro"
+        rel="stylesheet">
+
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bulma/0.9.4/css/bulma.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/gh/jpswalsh/academicons@1/css/academicons.min.css">
+
+  <style>
+    .publication-title {
+      font-family: 'Google Sans', sans-serif;
+    }
+    .publication-authors {
+      font-family: 'Google Sans', sans-serif;
+    }
+    .publication-authors a {
+      color: hsl(204, 86%, 53%) !important;
+    }
+    .publication-authors a:hover {
+      text-decoration: underline;
+    }
+    .dnerf {
+      font-weight: bold;
+      color: #3273dc;
+    }
+
+    h1.title,
+    h2.title,
+    h3.title,
+    h2.subtitle,
+    h3.subtitle {
+      text-align: center;
+    }
+
+    /* Long equations scroll inside their own box on narrow screens instead of widening the page. */
+    mjx-container[display="true"] { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+
+    /* Frames for the animated method figures: a little taller on phones so the step text can wrap. */
+    .anim-box { max-width: 900px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden; }
+    .anim-box iframe { display: block; width: 100%; height: 100%; border: 0; }
+    .anim-fig2 { aspect-ratio: 1000 / 620; }
+    .anim-fig3 { aspect-ratio: 1000 / 500; }
+    @media (max-width: 600px) {
+      .anim-fig2 { aspect-ratio: 1000 / 730; }
+      .anim-fig3 { aspect-ratio: 1000 / 650; }
+    }
+
+    /* Results table (the only part that the reference page has no counterpart for). */
+    .table-wrap { overflow-x: auto; margin: 24px 0 8px; }
+    .content table.results { min-width: 680px; font-size: 0.9rem; font-variant-numeric: tabular-nums; border-top: 2px solid #363636; border-bottom: 2px solid #363636; }
+    .content table.results th, .content table.results td { text-align: right; white-space: nowrap; border-width: 0; padding: 0.4em 0.75em; }
+    .content table.results th:first-child, .content table.results td:first-child { text-align: left; }
+    .content table.results thead th { border-bottom: 1px solid #363636; border-width: 0 0 1px; }
+    .content table.results tr.group td { background: #f5f5f5; font-style: italic; color: #363636; text-align: left; padding: 0.3em 0.75em; }
+    .content table.results tr.ours td { background: #f6f2fb; }
+    .content table.results tr.ours td:first-child { color: #4b2e83; font-weight: 600; }
+    .content table.results tr.sep td { border-top: 1px solid #dbdbdb; border-width: 1px 0 0; }
+    .content table.results .sd { color: #7a7a7a; font-size: 0.8em; }
+    .content table.results .d { display: block; font-size: 0.8em; line-height: 1.2; }
+    .content table.results .d.pos { color: #1e7b3c; }
+    .content table.results .d.neg { color: #b3261e; }
+  </style>
+
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+</head>
+<body>
+
+<section class="hero">
+  <div class="hero-body">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered">
+        <div class="column has-text-centered">
+          <h1 class="title is-1 publication-title">Learning from Failures:<br> Verified Edit Distillation for <span style="white-space: nowrap;">Variable-Length</span> Diffusion Language Models</h1>
+          <div class="is-size-5 publication-authors">
+            <span class="author-block">
+              <a href="https://oy6uns.github.io">Sungho Bae</a><sup>1</sup>,</span>
+            <span class="author-block">
+              <a href="https://hyunwoopark.com">Hyunwoo Park</a><sup>1</sup></span>
+          </div>
+
+          <div class="is-size-5 publication-authors">
+            <span class="author-block"><sup>1</sup>Seoul National University</span>
+          </div>
+
+          <div class="column has-text-centered">
+            <!-- TODO: replace the three "#" links below with the real ones, then remove style="display: none". -->
+            <div class="publication-links" style="display: none">
+              <!-- PDF Link. -->
+              <span class="link-block">
+                <a href="#"
+                   class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon">
+                      <i class="fas fa-file-pdf"></i>
+                  </span>
+                  <span>Paper</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <a href="#"
+                   class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon">
+                      <i class="ai ai-arxiv"></i>
+                  </span>
+                  <span>arXiv</span>
+                </a>
+              </span>
+              <!-- Code Link. -->
+              <span class="link-block">
+                <a href="#"
+                   class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon">
+                      <i class="fab fa-github"></i>
+                  </span>
+                  <span>Code</span>
+                  </a>
+              </span>
+            </div>
+            <div class="is-size-5 mt-3 has-text-weight-semibold">
+              Accepted to ICLR 2027! 🎉
+            </div>
+            <div class="is-size-5 mt-3">
+                <span class="has-text-weight-bold">TLDR:</span> A fix for a failed program rarely has the same length as the failure, so standard masked training has to treat the fix as a brand-new answer. VEDI lines up each of the model's own failures with a verified repair and trains the model only on what to keep, change, delete, and insert.
+              </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" style="padding: 10px 0;">
+
+  <div style="
+      max-width: 900px;
+      margin: 0 auto;
+      border-radius: 1px;
+      overflow: hidden; /* clips the iframe and hides its border/shadow */
+      aspect-ratio: 900 / 620;
+      border: 1px solid #e5e7eb;">
+
+    <iframe
+      src="teaser_fig.html"
+      title="Animated teaser: three ways to learn from the same failure"
+      style="width: 100%; height: 100%; border: 0;">
+    </iframe>
+  </div>
+</section>
+<section class="hero">
+  <div class="container is-max-desktop">
+    <div class="hero-body">
+      </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container is-max-desktop">
+    <!-- Abstract. -->
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3">Abstract</h2>
+        <div class="content has-text-justified">
+          <p>
+            Variable-length diffusion language models insert and delete tokens as they generate, so their outputs are not tied to a fixed set of positions. This matters when the model is to learn from its own failed output. A corrected version of a failure usually differs from it in length, so the two do not share positions, and the standard masked SFT objective, which supervises tokens at fixed positions, can only treat the correction as a whole new response; <b>it cannot express which tokens of the failure to keep and which to change</b>.
+          </p>
+          <p>
+            We propose <b>Verified Edit Distillation (VEDI)</b>, which obtains such corrections as execution-verified teacher repairs of the model's own failures. VEDI aligns each failure with its repair, accounting for insertions and deletions, and jointly trains one backbone to predict where to edit and to reconstruct only the edited region given the preserved context. Inference uses the original sampler without a teacher or an additional repair stage.
+          </p>
+          <p>
+            On FlexMDM (8B) and DreamOn (7B), VEDI <b>improves over Base on all five benchmarks</b>, with gains of up to 12.7 HumanEval+ points on DreamOn. Trained on the same failures and repairs, full-rewrite SFT recovers only part of this gain: VEDI exceeds it by 6.3 and 5.0 HumanEval+ points on FlexMDM and DreamOn and matches or exceeds it on MBPP+. Controlled comparisons indicate that the gain depends on <b>a real student failure, an edit target written for that failure, and edit-location supervision that reaches the shared backbone</b>.
+          </p>
+        </div>
+      </div>
+    </div>
+    <!--/ Abstract. -->
+  </div>
+</section>
+
+<section class="section">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered">
+      <div class="column is-full-width">
+
+        <h3 class="title is-4">Learning from Your Own Failures</h3>
+        <div class="content has-text-justified">
+          <p>
+            What can a diffusion language model learn from <b>its own failed output</b>?
+          </p>
+
+          <p>
+            Masked diffusion language models generate by filling in masked tokens over many steps. Recent variable-length models, FlexMDM and DreamOn, can also insert and remove tokens while they generate, so the model decides its own output length. Post-training for these models, however, still scores or reconstructs a complete response, as in supervised fine-tuning and reinforcement learning. Their ability to express a change to a finished program as <b>keeping, remasking, deleting, and inserting tokens</b> has not yet been used as a training signal.
+          </p>
+
+          <p>
+            What a failure can teach depends on which correct program it is compared with. A <b>reference answer</b> is written without seeing what the student produced. When it solves the problem in a different way, the student is not fixing what it already does; it is learning a different solution from scratch. On our data, a reference needs 1.8 to 2.5 times as many edits as a repair written for the failure.
+          </p>
+
+          <p>
+            A <b>repair</b> made from the student's own failure stays close to it, but it usually has a different length: 97% of the verified repairs in our data change length. The positions of the failure and the repair then do not line up, and a standard masked objective has no fixed set of positions to supervise. Comparing the two position by position inflates the apparent edit 4.3 times at the median. And even with the right target, training on the repair as a complete output does not tell apart the tokens that should stay from the tokens that should change.
+          </p>
+
+          <p>
+            This motivates the question of our work:
+          </p>
+
+          <p>
+            <b>Can we train the model on the edit itself, from its failed program to a correct one?</b>
+          </p>
+
+        </div>
+
+        <h3 class="title is-4">Verified Edit Distillation</h3>
+        <div class="content has-text-justified">
+          <p>
+            VEDI turns finished student outputs into edit-structured training signal in three stages. First, we <b>collect the model's own failures</b>. For a problem \(x\), a fixed student checkpoint samples a completed response \(s \sim p_{\theta_0}(\cdot \mid x)\), and we execute it. A response that passes gets an identity target: every token is kept and nothing is inserted. A response that fails goes to the repair step.
+          </p>
+
+          <p>
+            Second, we <b>get verified repairs</b>. A black-box teacher sees the problem, the failed program, and its execution feedback, and proposes \(K\) candidate repairs. Each candidate is run with the same tests, and only passing ones are kept:
+
+            \[\mathcal{R}^{+}(x,s) = \{\, r_k : 1 \le k \le K,\ \mathcal{V}(x, r_k) = 1 \,\}.\]
+
+            The teacher only supplies text, so VEDI needs no teacher logits, no shared tokenizer, and no shared generation order.
+          </p>
+
+          <!-- Embed block START -->
+          <figure style="margin: 24px 0; text-align: center;">
+            <div class="anim-box anim-fig2">
+              <iframe
+                src="fig2_anim.html"
+                title="Animated figure: failure-conditioned repair construction"
+                loading="lazy"
+                referrerpolicy="no-referrer"
+                allowfullscreen>
+              </iframe>
+            </div>
+            <figcaption style="color:#6b7280; font-size: 0.9rem; margin-top: 8px;">
+              Failure-conditioned repair construction, step by step. The dots jump to a step.
+            </figcaption>
+            <noscript>
+              <img src="static/images/fig2_repair_construction.png" alt="Failure-conditioned repair construction" width="100%">
+            </noscript>
+          </figure>
+          <!-- Embed block END -->
+
+          <p>
+            We then <b>align</b> the failure \(s\) with a verified repair \(r\) using a longest common subsequence, which accounts for insertions and deletions. The alignment gives an edit transition \(\Delta(s,r) = (a, \ell, v)\): a Keep / Remask / Delete label \(a_i\) for every token of the failure, an insertion count \(\ell_j\) for every gap, and the contents \(v\) to fill in. Applying \(\Delta\) to \(s\) gives back \(r\) exactly, so the targets always rebuild a program that passes the tests. VEDI-Min picks the verified repair with the lowest edit cost:
+
+            \[r^{\star} = \min_{\prec}\ \underset{r \in \mathcal{R}^{+}(x,s)}{\arg\min}\ C\big(\Delta(s,r)\big), \qquad C(\Delta) = \sum_{i=1}^{|s|} \mathbf{1}\big[a_i \ne \text{Keep}\big] + \sum_{j=0}^{|s|} \ell_j .\]
+          </p>
+
+          <p>
+            Third, we <b>train one backbone with two losses</b>. Let \(m^{\star}\) collect the "where to edit" decisions: the label of every token and whether each gap gets an insertion. Given the failure, the selected transition splits into two factors:
+
+            \[p_{\theta,\phi}(m^{\star}, r^{\star} \mid x, s) = \underbrace{p_{\theta,\phi}(m^{\star} \mid x, s)}_{\text{where to edit}}\ \underbrace{p_{\theta}(r^{\star} \mid x, s, m^{\star})}_{\text{how to fill}} .\]
+
+            An <i>EditSelector</i>, a light head \(\phi\) on the final backbone hidden states, learns the first factor. A <i>local reconstruction</i> loss learns the second: it corrupts only the remasked and inserted positions of \(r^{\star}\) and rebuilds them with the backbone's own denoising objective, given the preserved tokens. Both losses update the same backbone \(\theta\), with unit weights and no coefficient to tune:
+
+            \[\mathcal{L}_{\text{VEDI}}(\theta,\phi) = \mathcal{L}_{\text{select}}(\theta,\phi) + \mathcal{L}_{\text{local}}(\theta).\]
+
+            <b>At inference, the selector is thrown away</b> and the trained backbone runs with its original sampler. There is no teacher, no failed program as input, and no extra repair stage.
+          </p>
+
+          <!-- Embed block START -->
+          <figure style="margin: 24px 0; text-align: center;">
+            <div class="anim-box anim-fig3">
+              <iframe
+                src="fig3_anim.html"
+                title="Animated figure: VEDI training and inference"
+                loading="lazy"
+                referrerpolicy="no-referrer"
+                allowfullscreen>
+              </iframe>
+            </div>
+            <figcaption style="color:#6b7280; font-size: 0.9rem; margin-top: 8px;">
+              VEDI training and inference, step by step. Edit-location and local-reconstruction losses update one diffusion backbone; inference uses its original sampler.
+            </figcaption>
+            <noscript>
+              <img src="static/images/fig3_training_inference.png" alt="VEDI training and inference" width="100%">
+            </noscript>
+          </figure>
+          <!-- Embed block END -->
+
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered">
+      <div class="column is-full-width">
+        <h3 class="title is-4">Post-Training on Verified Edits</h3>
+        <div class="content has-text-justified">
+          <p>
+            We post-train the released FlexMDM (8B) and DreamOn (7B) code models on failures sampled from TACO training problems, with Qwen2.5-Coder-32B as the teacher (\(K = 4\) candidate repairs per failure). We report pass@1 on in-domain TACO and on out-of-domain HumanEval(+) and MBPP(+). Within a backbone, every arm starts from the same released checkpoint, and at inference every arm receives only the problem.
+          </p>
+
+          <div class="table-wrap">
+            <table class="results">
+              <thead>
+                <tr><th>Method</th><th>TACO</th><th>HumanEval</th><th>HumanEval+</th><th>MBPP</th><th>MBPP+</th></tr>
+              </thead>
+              <tbody>
+                <tr class="group"><td colspan="6">FlexMDM (8B)</td></tr>
+                <tr><td>Base</td><td>1.93</td><td>50.00</td><td>46.57</td><td>64.00</td><td>54.35</td></tr>
+                <tr><td>Synthetic Corruption</td><td>2.63<span class="sd">&plusmn;0.26</span><span class="d pos">+0.70</span></td><td>44.82<span class="sd">&plusmn;0.97</span><span class="d neg">&minus;5.18</span></td><td>41.35<span class="sd">&plusmn;1.26</span><span class="d neg">&minus;5.22</span></td><td>63.45<span class="sd">&plusmn;2.42</span><span class="d neg">&minus;0.55</span></td><td>53.90<span class="sd">&plusmn;2.41</span><span class="d neg">&minus;0.45</span></td></tr>
+                <tr><td>Repair SFT</td><td>2.94<span class="sd">&plusmn;0.31</span><span class="d pos">+1.01</span></td><td>47.76<span class="sd">&plusmn;0.71</span><span class="d neg">&minus;2.24</span></td><td>43.95<span class="sd">&plusmn;1.00</span><span class="d neg">&minus;2.62</span></td><td>64.40<span class="sd">&plusmn;0.76</span><span class="d pos">+0.40</span></td><td>54.63<span class="sd">&plusmn;1.13</span><span class="d pos">+0.28</span></td></tr>
+                <tr><td>Repair SFT + Draft</td><td>3.41<span class="sd">&plusmn;0.42</span><span class="d pos">+1.48</span></td><td>48.21<span class="sd">&plusmn;2.55</span><span class="d neg">&minus;1.79</span></td><td>44.70<span class="sd">&plusmn;2.52</span><span class="d neg">&minus;1.87</span></td><td>65.10<span class="sd">&plusmn;1.63</span><span class="d pos">+1.10</span></td><td>55.51<span class="sd">&plusmn;1.46</span><span class="d pos">+1.16</span></td></tr>
+                <tr class="ours sep"><td>VEDI-Random</td><td><b>3.70</b><span class="sd">&plusmn;0.68</span><span class="d pos">+1.77</span></td><td>53.76<span class="sd">&plusmn;1.11</span><span class="d pos">+3.76</span></td><td>50.67<span class="sd">&plusmn;0.89</span><span class="d pos">+4.10</span></td><td><b>68.28</b><span class="sd">&plusmn;1.30</span><span class="d pos">+4.28</span></td><td><b>58.69</b><span class="sd">&plusmn;1.36</span><span class="d pos">+4.34</span></td></tr>
+                <tr class="ours"><td>VEDI-Min</td><td>3.54<span class="sd">&plusmn;0.28</span><span class="d pos">+1.61</span></td><td><b>54.42</b><span class="sd">&plusmn;0.70</span><span class="d pos">+4.42</span></td><td><b>51.04</b><span class="sd">&plusmn;0.65</span><span class="d pos">+4.47</span></td><td>67.50<span class="sd">&plusmn;0.94</span><span class="d pos">+3.50</span></td><td>58.05<span class="sd">&plusmn;0.77</span><span class="d pos">+3.70</span></td></tr>
+                <tr class="group"><td colspan="6">DreamOn (7B)</td></tr>
+                <tr><td>Base</td><td>3.11</td><td>52.44</td><td>48.17</td><td>70.37</td><td>58.99</td></tr>
+                <tr><td>Synthetic Corruption</td><td>3.15<span class="sd">&plusmn;0.68</span><span class="d pos">+0.04</span></td><td>51.22<span class="sd">&plusmn;1.83</span><span class="d neg">&minus;1.22</span></td><td>47.92<span class="sd">&plusmn;1.37</span><span class="d neg">&minus;0.25</span></td><td>69.75<span class="sd">&plusmn;1.07</span><span class="d neg">&minus;0.62</span></td><td>59.88<span class="sd">&plusmn;0.55</span><span class="d pos">+0.89</span></td></tr>
+                <tr><td>Repair SFT</td><td>3.94<span class="sd">&plusmn;0.14</span><span class="d pos">+0.83</span></td><td>55.49<span class="sd">&plusmn;1.06</span><span class="d pos">+3.05</span></td><td>52.85<span class="sd">&plusmn;1.54</span><span class="d pos">+4.68</span></td><td>71.52<span class="sd">&plusmn;0.66</span><span class="d pos">+1.15</span></td><td>59.70<span class="sd">&plusmn;0.55</span><span class="d pos">+0.71</span></td></tr>
+                <tr><td>Repair SFT + Draft</td><td>3.90<span class="sd">&plusmn;0.08</span><span class="d pos">+0.79</span></td><td>59.55<span class="sd">&plusmn;1.27</span><span class="d pos">+7.11</span></td><td>55.84<span class="sd">&plusmn;1.01</span><span class="d pos">+7.67</span></td><td><b>75.57</b><span class="sd">&plusmn;0.93</span><span class="d pos">+5.20</span></td><td>63.40<span class="sd">&plusmn;0.55</span><span class="d pos">+4.41</span></td></tr>
+                <tr class="ours sep"><td>VEDI-Random</td><td><b>4.73</b><span class="sd">&plusmn;0.25</span><span class="d pos">+1.62</span></td><td>62.80<span class="sd">&plusmn;0.61</span><span class="d pos">+10.36</span></td><td>59.50<span class="sd">&plusmn;0.61</span><span class="d pos">+11.33</span></td><td>72.57<span class="sd">&plusmn;2.02</span><span class="d pos">+2.20</span></td><td>62.70<span class="sd">&plusmn;0.92</span><span class="d pos">+3.71</span></td></tr>
+                <tr class="ours"><td>VEDI-Min</td><td>4.65<span class="sd">&plusmn;0.40</span><span class="d pos">+1.54</span></td><td><b>64.84</b><span class="sd">&plusmn;2.88</span><span class="d pos">+12.40</span></td><td><b>60.87</b><span class="sd">&plusmn;1.11</span><span class="d pos">+12.70</span></td><td>72.75<span class="sd">&plusmn;0.70</span><span class="d pos">+2.38</span></td><td><b>63.58</b><span class="sd">&plusmn;0.81</span><span class="d pos">+4.59</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div style="text-align:center; margin: 0 0 24px;">
+            <figcaption style="color:#6b7280; font-size: 0.9rem; margin-top: 8px;">
+              Pass@1 (%) on two variable-length diffusion backbones. Trained arms report the mean &plusmn; standard deviation over three seeds; the second line is the change from Base in percentage points. Bold marks the best result per backbone.
+            </figcaption>
+          </div>
+
+          <p>
+            Among these arms, <b>only the two VEDI variants improve over Base on all five suites on both backbones</b>. Showing the failed draft to full-rewrite SFT already helps, most clearly on DreamOn (+2.99 HumanEval+). Giving the same failure as an edit transition helps far more: VEDI-Min exceeds Repair SFT on HumanEval+ by 7.09 points on FlexMDM and 8.02 on DreamOn.
+          </p>
+
+          <p>
+            With the failure available in both arms, VEDI-Min still exceeds Repair SFT + Draft on HumanEval+ by <b>6.34</b> and <b>5.03</b> points. The advantage is clearest on the HumanEval family: on DreamOn, Repair SFT + Draft is higher on MBPP and about equal on MBPP+. Minimum-edit and random repair selection trade places across benchmarks. VEDI is also effective on fixed-length backbones: on Dream-Coder and DiffuCoder, it is again the highest trained arm on all five suites.
+          </p>
+        </div>
+
+        <h3 class="title is-4">Reference Answers versus Verified Repairs</h3>
+        <div class="content has-text-justified">
+          <p>
+            Reference answers come for free, while verified repairs need a sampled failure, a teacher, and a validator. Is a repair a better target? Under full rewriting, the extra work buys little that is specific to the failure: a repair performs about the same as a solution the same teacher writes from the problem alone.
+          </p>
+
+          <div style="text-align:center; margin: 24px 0;">
+            <img src="static/images/fig4_reference_vs_repair.png" alt="Reference targets versus verified repairs" width="100%">
+            <figcaption style="color:#6b7280; font-size: 0.9rem; margin-top: 8px;">
+              Left: the information available to each arm. Right: change in pass@1 relative to Base; the shaded quadrant improves both HumanEval+ and MBPP+. Circles are reference-target controls and stars are verified-repair arms; filled markers show FlexMDM and open markers DreamOn.
+            </figcaption>
+          </div>
+
+          <p>
+            The picture changes once the student's draft is a training input. Every arm that pairs the draft with a target written without seeing the failure falls short. Reference ProSeCo stays near Base on DreamOn and degrades FlexMDM by 18.14 HumanEval+ points, and Reference Edit stays more than 13 HumanEval+ points below VEDI-Min on both backbones. <b>A failure-specific repair matters as an edit target.</b>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered">
+      <div class="column is-full-width">
+        <h3 class="title is-4">Why Does Edit Supervision Help?</h3>
+        <div class="content has-text-justified">
+          <p>
+            We test four parts of the explanation: the student's own failure, reconstruction at the true edit site, correct edit labels for the selector, and a selector that updates the shared backbone.
+          </p>
+
+          <div style="text-align:center; margin: 24px 0;">
+            <img src="static/images/fig5_controls.png" alt="Failure-state and reconstruction-region controls" width="100%">
+            <figcaption style="color:#6b7280; font-size: 0.9rem; margin-top: 8px;">
+              Failure-state and reconstruction-region controls. Annotations report the improvement of VEDI-Min over Synthetic Corruption in percentage points.
+            </figcaption>
+          </div>
+
+          <p>
+            <b>A synthetic failure does not replace a real one.</b> Synthetic Corruption keeps VEDI's selector, edit labels, and edit-region reconstruction, but builds them from a corrupted correct program instead of a real student failure. It falls below Base on HumanEval+ on both backbones and trails VEDI-Min by more than 9 points on FlexMDM and more than 12 on DreamOn. The edit format alone is not what helps.
+          </p>
+
+          <p>
+            <b>A random reconstruction region does not match VEDI.</b> Keeping the real failure and its edit labels but moving the reconstruction region to a size-matched random position never exceeds VEDI. This is not a fully controlled test, since the random regions still cover 69% and 64% of the true edit tokens.
+          </p>
+
+          <p>
+            <b>Alignment and every edit label contribute.</b> Without alignment, labels compare the failure and the repair position by position, and HumanEval+ drops by 7.29 (FlexMDM) and 8.43 (DreamOn) points, to the level of Repair SFT. Dropping the selector loss for any one of the three labels also lowers the scores.
+          </p>
+
+          <p>
+            <b>Selector supervision shapes the shared backbone.</b> The selector is gone at inference, so its benefit must pass through the backbone. When we block the selector's gradient from the backbone, HumanEval+ drops by 6.38 points on FlexMDM and 4.06 on DreamOn. A linear probe on frozen hidden states also reads edit locations better after VEDI than after the detached version (mean AUPRC higher by 0.070 and 0.094).
+          </p>
+        </div>
+
+        <h3 class="title is-4">Retention and Scaling</h3>
+        <div class="content has-text-justified">
+          <p>
+            An average gain can hide regressions, so we also measure how much existing ability is lost per unit of new ability gained. On both backbones, every VEDI variant has a <b>lower loss-per-gain ratio</b> than Repair SFT and Repair SFT + Draft, with the widest gap on FlexMDM (0.50 to 0.65 vs. 0.84 to 1.63, task-weighted).
+          </p>
+
+          <div style="text-align:center; margin: 24px 0;">
+            <img src="static/images/fig6_retention_scaling.png" alt="Task retention and scaling with supervised repair tokens" width="100%">
+            <figcaption style="color:#6b7280; font-size: 0.9rem; margin-top: 8px;">
+              Left: lost pass rate per unit of gained pass rate; dark and light bars are task- and token-weighted, and the dashed line marks break-even. Right: pass@1 change from Base as supervised repair tokens increase. Purple is VEDI-Min and orange is Repair SFT + Draft; solid and dotted lines are HumanEval+ and MBPP+.
+            </figcaption>
+          </div>
+
+          <p>
+            At every measured budget of supervised repair tokens, VEDI stays above Base on both HumanEval+ and MBPP+ for both backbones. On FlexMDM, Repair SFT + Draft ends below Base on both suites. The advantage is robustness across budgets, not steady growth on every benchmark.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered">
+      <div class="column is-full-width">
+        <h3 class="title is-4">Concluding Points</h3>
+
+        <div class="content has-text-justified">
+          <p>
+            VEDI turns execution-verified repairs of a model's own failures into supervision over <b>what to preserve, replace, delete, and insert</b>. Across two variable-length diffusion backbones, it improves over Base on every benchmark and gives the largest average gain among the compared training methods. Targets written without seeing the failure, whether a reference or a teacher solution, and synthetic corruptions all fall short of it. Together, these results suggest that <b>verified, failure-specific edit transitions</b> are a more effective post-training signal than learning only from successful endpoints.
+          </p>
+          <p>
+            Some limits remain. All experiments use a single teacher and models of 7B to 8B, and we study only code generation; other domains would need another way to validate repairs and a suitable alignment. Verified repairs are skewed toward easier problems, and VEDI changes little on the hardest ones. We also use a fixed offline collection of failures and repairs, and do not test whether refreshing it as the student changes brings further gains.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="BibTeX">
+  <div class="container is-max-desktop content">
+    <h2 class="title">BibTeX</h2>
+    <pre><code>@inproceedings{bae2027vedi,
+  author    = {Bae, Sungho and Park, Hyunwoo},
+  title     = {Learning from Failures: Verified Edit Distillation for Variable-Length Diffusion Language Models},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2027},
+}</code></pre>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="container">
+    <!-- TODO: same links as the Paper and Code buttons at the top; then remove style="display: none". -->
+    <div class="content has-text-centered" style="display: none">
+      <a class="icon-link" href="#">
+        <i class="fas fa-file-pdf"></i>
+      </a>
+      <a class="icon-link external-link" href="#">
+        <i class="fab fa-github"></i>
+      </a>
+    </div>
+    <div class="columns is-centered">
+      <div class="column is-8">
+        <div class="content">
+          <p>
+            This website template is borrowed from <a href="https://nerfies.github.io/">Nerfies</a>,
+            licensed under a <a rel="license" href="http://creativecommons.org/licenses/by-sa/4.0/">Creative
+            Commons Attribution-ShareAlike 4.0 International License</a>.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

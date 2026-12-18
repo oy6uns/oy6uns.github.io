@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verified Edit Distillation — failure-conditioned repair construction</title>
+<style>
+  :root { color-scheme: light; --ink:#2b2b33; --purple:#4b2e83; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; width:100%; height:100%; background:#fff; }
+  body { font-family:"Times New Roman", Times, serif; color:var(--ink); }
+  .fig { display:flex; flex-direction:column; width:100%; height:100%; max-width:1100px; margin:0 auto; overflow:hidden; }
+  .fig svg { display:block; flex:none; width:100%; height:auto; overflow:visible; }
+  svg text { font-family:"Times New Roman", Times, serif; }
+  .cap { flex:1 1 auto; display:flex; align-items:center; justify-content:center; padding:0 4%; text-align:center; font-size:clamp(12px, 2vw, 19px); line-height:1.3; min-height:0; }
+  .cap b.step { color:var(--purple); margin-right:.5em; white-space:nowrap; }
+  .controls { flex:none; display:flex; align-items:center; justify-content:center; gap:7px; height:42px; padding-bottom:6px; opacity:.8; transition:opacity .15s; }
+  .controls:hover,.controls:focus-within { opacity:1; }
+  .dot { width:11px; height:11px; padding:0; border-radius:50%; border:1px solid #b9aed0; background:#fff; cursor:pointer; }
+  .dot.on { background:#5b3c88; border-color:#5b3c88; }
+  .dot:focus-visible, #toggle:focus-visible { outline:2px solid #5b3c88; outline-offset:2px; }
+  #toggle { display:grid; place-items:center; width:30px; height:30px; margin-left:8px; color:#4b3a6b; border:1px solid #d6cfe3; background:#fff; border-radius:5px; cursor:pointer; }
+  #toggle:hover { background:#f5f1fa; }
+  #toggle svg { display:block; width:16px; height:16px; fill:currentColor; }
+  @media(max-width:600px) { .controls { height:34px; gap:5px; } .dot { width:9px; height:9px; } #toggle { width:25px; height:25px; } }
+</style>
+</head>
+<body>
+<main class="fig" role="group" aria-label="Animated figure in seven steps: the student writes a program that fails a test; the problem, the failed program and the test feedback go to a black-box teacher; the teacher proposes candidate repairs; each is run with the same tests; one passing repair is selected, giving a training pair.">
+  <svg id="scene" viewBox="0 0 1000 510" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 Z" fill="#4a4f57"/></marker>
+      <marker id="ah-gray" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 Z" fill="#8d939c"/></marker>
+      <marker id="ah-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 Z" fill="#c0392b"/></marker>
+    </defs>
+  </svg>
+  <div class="cap" id="cap" aria-live="off"></div>
+  <div class="controls" id="controls"><button id="toggle" type="button" aria-label="Pause animation" title="Pause animation"><svg id="pause-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="3" height="12" rx=".5"/><rect x="10" y="2" width="3" height="12" rx=".5"/></svg><svg id="play-icon" viewBox="0 0 16 16" aria-hidden="true" style="display:none"><path d="M 4 2.5 L 13 8 L 4 13.5 Z"/></svg></button></div>
+</main>
+<script>
+(() => {
+  'use strict';
+  const NS='http://www.w3.org/2000/svg';
+  const $=id=>document.getElementById(id);
+  const svg=$('scene');
+  const make=(tag,attrs={},parent)=>{const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))if(v!==undefined&&v!==null)e.setAttribute(k,String(v));if(parent)parent.appendChild(e);return e;};
+  const clamp=x=>Math.max(0,Math.min(1,x));
+  const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
+  const MONO='"Courier New", Courier, monospace';
+  const INK='#2b2b33',LINE='#4a4f57',GRAY='#8d939c',RED='#c0392b',GREEN='#2e7d43',PURPLE='#4b2e83';
+  const BLUE='#dbe4ee',BLUES='#8a99ab';
+  // Cell colors follow the paper's legend.
+  const KIND={
+    plain:{fill:'#f3f4f6',stroke:'#7b7f87'},
+    prompt:{fill:'#ffffff',stroke:'#4a4f57'},
+    ok:{fill:'#cfe6d3',stroke:'#5b8c66'},
+    edit:{fill:'#fbe3a1',stroke:'#c9a23a'},
+    bad:{fill:'#f4b9ae',stroke:'#c0574a'},
+    gap:{fill:'#ffffff',stroke:'#7b7f87',dash:'3 2.5'}};
+
+  // Every drawn piece belongs to a step. It fades in when its step starts (plus an optional delay),
+  // and dims a little once the animation has moved on, so the current step stands out.
+  const items=[];
+  function group(step,delay=0,opts={}){const g=make('g',{opacity:0},svg);items.push({g,step,delay,keep:!!opts.keep,lit:opts.lit});return g;}
+  // Text made of parts: 'plain' or ['text',{i,b,mono,sub,sup,fill}].
+  function label(g,x,y,parts,o={}){
+    const t=make('text',{x,y,'text-anchor':o.anchor||'middle','font-size':o.size||17,fill:o.fill||INK,'font-weight':o.bold?'bold':undefined,'font-style':o.italic?'italic':undefined},g);
+    if(o.font)t.style.fontFamily=o.font;
+    let shift=0;
+    (Array.isArray(parts)?parts:[parts]).forEach(p=>{
+      const [s,f]=typeof p==='string'?[p,{}]:p;
+      const ts=make('tspan',{},t);ts.textContent=s;
+      if(f.i)ts.setAttribute('font-style','italic');
+      if(f.b)ts.setAttribute('font-weight','bold');
+      if(f.fill)ts.setAttribute('fill',f.fill);
+      if(f.mono)ts.style.fontFamily=MONO;
+      const want=f.sub?4.5:f.sup?-6.5:0;
+      if(f.sub||f.sup)ts.style.fontSize='68%';
+      if(want!==shift){ts.setAttribute('dy',want-shift);shift=want;}
+    });
+    return t;
+  }
+  const box=(g,x,y,w,h,o={})=>make('rect',{x,y,width:w,height:h,rx:o.rx===undefined?3:o.rx,fill:o.fill||'#fff',stroke:o.stroke||LINE,'stroke-width':o.sw||1.2,'stroke-dasharray':o.dash},g);
+  const arrow=(g,d,o={})=>make('path',{d,fill:'none',stroke:o.color||LINE,'stroke-width':o.sw||1.3,'stroke-dasharray':o.dash,'marker-end':o.head===false?undefined:`url(#${o.marker||'ah'})`},g);
+  function cell(g,x,y,w,h,s,kind,o={}){
+    const k=KIND[kind];box(g,x,y,w,h,{fill:k.fill,stroke:k.stroke,rx:1.5,dash:k.dash});
+    if(s)label(g,x+w/2,y+h/2+(o.size?o.size*.34:5),[[s,o.plain?{}:{mono:true}]],{size:o.size||15,bold:o.bold,font:o.font,italic:o.italic});
+  }
+  // A row of token cells. tokens: [text, kind]; returns each cell's x and width.
+  function row(g,x,y,tokens,o={}){
+    const h=o.h||30,gap=o.gap===undefined?4:o.gap,out=[];
+    tokens.forEach(([s,kind,wOverride])=>{const w=wOverride||(o.width?o.width(s):36);if(kind)cell(g,x,y,w,h,s,kind,{size:o.size});out.push({x,w});x+=w+gap;});
+    return out;
+  }
+  function badge(g,x,y,n){make('circle',{cx:x,cy:y,r:9.5,fill:PURPLE},g);const t=make('text',{x,y:y+4.3,'text-anchor':'middle','font-size':12.5,'font-weight':'bold',fill:'#fff'},g);t.style.fontFamily='Arial, Helvetica, sans-serif';t.textContent=String(n);}
+  function flame(g,x,y){make('path',{d:`M${x} ${y-9} C${x+5} ${y-3} ${x+6.5} ${y+1} ${x+6.5} ${y+4} A6.5 6.5 0 0 1 ${x-6.5} ${y+4} C${x-6.5} ${y} ${x-3} ${y-1} ${x} ${y-9} Z`,fill:'#e2552b'},g);make('path',{d:`M${x} ${y-1} C${x+2.5} ${y+2} ${x+3} ${y+4} ${x+3} ${y+5.5} A3 3 0 0 1 ${x-3} ${y+5.5} C${x-3} ${y+3.5} ${x-1.5} ${y+2.5} ${x} ${y-1} Z`,fill:'#f7b23b'},g);}
+  function snow(g,x,y){for(let k=0;k<3;k++)make('line',{x1:x-8,y1:y,x2:x+8,y2:y,stroke:'#2f7fd1','stroke-width':2,'stroke-linecap':'round',transform:`rotate(${k*60} ${x} ${y})`},g);}
+
+
+  const STRONG_LAST=false,RISE=6;
+  const CAPTIONS=[
+    'The student samples a completed response <b><i>s</i></b> for problem <b><i>x</i></b>.',
+    'We run it. It fails a test, so it goes to the repair step.',
+    'The problem, the failed program, and the test feedback go to a black-box teacher.',
+    'The teacher proposes <i>K</i> = 4 candidate repairs.',
+    'Every candidate is run with the same tests. Only passing ones are kept.',
+    'One verified repair <b><i>r</i></b>* is selected: the minimum-edit one, or a random one.',
+    'The result is a training pair (<b><i>x</i></b>, <b><i>s</i></b>, <b><i>r</i></b>*). Red tokens of <b><i>s</i></b> are the ones the repair changes.'];
+  const X=[['x',{i:1,b:1}]],Sv=[['s',{i:1,b:1}]];
+  let g;
+  // ----- step 1: the student writes a program
+  g=group(0,0,{keep:true});label(g,70,44,'(a) Student failure',{anchor:'start',bold:true,size:22});
+  g=group(0,0,{lit:6});box(g,70,62,300,62);label(g,220,86,[['Problem ',{b:1}],...X],{size:18});label(g,220,111,'"absolute value of a + b"',{size:17});
+  g=group(0,.35);arrow(g,'M220 124 V146');box(g,70,148,300,50,{fill:BLUE,stroke:BLUES,rx:6});label(g,220,180,['Student ',['p',{i:1}],['θ₀',{i:1,sub:1}]],{size:20});badge(g,50,173,1);
+  g=group(0,.8);arrow(g,'M220 198 V216');
+  g=group(0,.8,{lit:6});label(g,220,236,['Completed response ',...Sv],{size:17});
+  const S=[['return',78],['a',34],['*',34],['b',34],['-',34],['2',34]];
+  const sx=[];{let x=86;S.forEach(([s,w],k)=>{sx.push(x);const c=group(0,1.0+.12*k);cell(c,x,246,w,32,s,'plain');x+=w+4;});}
+  // ----- step 2: execution says FAIL
+  g=group(1);arrow(g,'M220 278 V300');box(g,70,302,300,46,{fill:'#f4f6f9',stroke:BLUES,rx:6});label(g,220,332,['Execution verifier ',['V',{i:1}]],{size:19});badge(g,50,325,2);
+  g=group(1,.6);arrow(g,'M100 348 V372');label(g,100,394,'FAIL',{bold:true,fill:RED,size:17});
+  g=group(1,.9);box(g,134,368,236,84,{dash:'4 3',stroke:RED});
+  label(g,146,389,['(Test Case) ',['a = 2, b = 3',{mono:1}]],{anchor:'start',size:15,fill:'#666'});
+  label(g,154,413,'Expected: |a + b| = 5',{anchor:'start',size:16,fill:GREEN});
+  label(g,154,437,'Actual: a × b − 2 = 4  ✗',{anchor:'start',size:16,fill:RED});
+  // ----- step 3: everything the teacher gets to see
+  g=group(2);arrow(g,'M370 93 H588',{dash:'5 4',color:GRAY,marker:'ah-gray'});arrow(g,'M354 262 H470 V93',{dash:'5 4',color:GRAY,head:false});arrow(g,'M370 410 H470 V262',{dash:'5 4',color:GRAY,head:false});
+  label(g,479,322,[['x',{i:1}],', ',['s',{i:1}],' and'],{anchor:'start',size:15,fill:'#666'});label(g,479,340,'test feedback',{anchor:'start',size:15,fill:'#666'});badge(g,489,298,3);
+  g=group(2,.7,{keep:true});label(g,590,44,'(b) Verified repair',{anchor:'start',bold:true,size:22});
+  g=group(2,.7);box(g,590,62,340,62,{fill:'#2b2d30',stroke:'#2b2d30',rx:6});label(g,760,100,'Black-box teacher',{size:21,fill:'#fff'});
+  // ----- step 4: K candidates
+  const CX=[618,713,807,902];
+  g=group(3);arrow(g,'M760 124 V142',{head:false});arrow(g,`M${CX[0]} 142 H${CX[3]}`,{head:false});CX.forEach(x=>arrow(g,`M${x} 142 V156`));badge(g,572,179,4);
+  CX.forEach((x,k)=>{const c=group(3,.35+.22*k);box(c,x-28,158,56,42,{rx:6});label(c,x-2,185,[['r',{i:1}],[String(k+1),{sub:1}]],{size:20});});
+  // ----- step 5: same tests for every candidate
+  g=group(4);CX.forEach(x=>arrow(g,`M${x} 200 V220`));box(g,590,222,340,46,{fill:'#f4f6f9',stroke:BLUES,rx:6});label(g,760,252,['Execution verifier ',['V',{i:1}]],{size:19});badge(g,572,245,5);
+  [['FAIL',RED],['PASS',GREEN],['PASS',GREEN],['FAIL',RED]].forEach(([s,c],k)=>{const x=CX[k],q=group(4,.7+.25*k);arrow(q,`M${x} 268 V288`);label(q,x,310,s,{bold:true,fill:c,size:17});});
+  // ----- step 6: pick one verified repair
+  g=group(5);arrow(g,`M${CX[1]} 318 V332 H${CX[2]} V318`,{head:false,color:GREEN});arrow(g,'M760 332 V348',{color:GREEN});box(g,590,350,340,40,{rx:6});label(g,760,376,['Select ',['r',{i:1}],['*',{sup:1}],': Min or Random'],{size:18});badge(g,572,370,6);
+  g=group(5,.8);arrow(g,'M760 390 V410');
+  g=group(5,.8,{lit:6});box(g,590,412,340,40,{fill:'#cfe6d3',stroke:'#5b8c66',rx:6});label(g,760,438,[['r',{i:1,b:1}],['*',{sup:1}],[': return abs(a + b)',{mono:1}]],{size:17});
+  // ----- step 7: the training pair
+  g=group(6);[['return','ok'],['a','ok'],['*','bad'],['b','ok'],['-','bad'],['2','bad']].forEach(([s,k],i)=>cell(g,sx[i],246,S[i][1],32,s,k));
+  box(g,65,57,310,72,{fill:'none',stroke:PURPLE,sw:2,rx:6});box(g,81,241,278,42,{fill:'none',stroke:PURPLE,sw:2,rx:6});box(g,585,407,350,50,{fill:'none',stroke:PURPLE,sw:2,rx:8});
+  label(g,772,494,['Training pair (',...X,', ',...Sv,', ',['r',{i:1,b:1}],['*',{sup:1}],')'],{size:21});badge(g,640,487,7);
+
+
+  // ---- timeline ----
+  const n=CAPTIONS.length,STEP=2.7,HOLD=3.4,duration=n*STEP+HOLD;
+  const cap=$('cap'),controls=$('controls'),toggle=$('toggle');
+  const dots=CAPTIONS.map((_,i)=>{const b=document.createElement('button');b.type='button';b.className='dot';b.setAttribute('aria-label','Go to step '+(i+1));b.title='Step '+(i+1);b.addEventListener('click',()=>{clock=i*STEP+.01;});controls.insertBefore(b,toggle);return b;});
+  let shown=-1;
+  function draw(t){
+    const cur=Math.min(n-1,Math.floor(t/STEP));
+    const end=1-smooth((t-(duration-.5))/.5);
+    const restore=smooth((t-n*STEP)/.6);
+    const strong=STRONG_LAST?smooth((t-(n-1)*STEP)/.5):0;
+    items.forEach(({g,step,delay,keep,lit})=>{
+      const a=smooth((t-(step*STEP+delay))/.45);
+      let dim=0;
+      if(!keep&&step<n-1)dim=(.38*smooth((t-(step+1)*STEP)/.5)+.3*strong)*(1-restore);
+      if(lit!==undefined)dim*=1-smooth((t-lit*STEP)/.5);
+      g.setAttribute('opacity',(a*(1-Math.min(.78,dim))*end).toFixed(3));
+      g.setAttribute('transform',`translate(0 ${((1-a)*RISE).toFixed(2)})`);
+    });
+    if(cur!==shown){shown=cur;cap.innerHTML=`<span><b class="step">Step ${cur+1} of ${n}</b>${CAPTIONS[cur]}</span>`;dots.forEach((d,i)=>d.classList.toggle('on',i===cur));}
+    const u=t-cur*STEP;
+    cap.style.opacity=(smooth(u/.3)*(cur<n-1?1-smooth((u-(STEP-.3))/.3):end)).toFixed(3);
+  }
+  let clock=0,playing=true,last=null;
+  function setPlaying(on){
+    playing=on;
+    $('pause-icon').style.display=playing?'block':'none';
+    $('play-icon').style.display=playing?'none':'block';
+    const text=playing?'Pause animation':'Play animation';
+    toggle.setAttribute('aria-label',text);toggle.setAttribute('title',text);
+  }
+  function tick(now){if(last!==null&&playing)clock=(clock+Math.min((now-last)/1000,.08))%duration;last=now;draw(clock);requestAnimationFrame(tick);}
+  toggle.addEventListener('click',()=>setPlaying(!playing));
+  // Viewers who ask for reduced motion get the finished figure, paused; the dots and Play still work.
+  if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){clock=n*STEP+1;setPlaying(false);}
+  draw(clock);requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

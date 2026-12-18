@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verified Edit Distillation — three ways to learn from the same failure</title>
+<style>
+  :root { color-scheme: light; --ink:#2b2b33; --soft:#6f6f7a; --gray:#a9a9b3; --orange:#d9601a; --purple:#4b2e83; --loss:#e9e2f4; --lossbar:#5b3c88; --fail:#f9d9d3; --failbar:#c8483a; --box:#f6f6f8; --boxline:#d9d9df; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; width:100%; min-height:100%; background:transparent; }
+  body { display:grid; place-items:center; font-family:"Times New Roman", Times, serif; }
+  .teaser { position:relative; width:min(100%,1100px); aspect-ratio:1000/650; background:#fff; overflow:hidden; border-radius:8px; color:var(--ink); container-type:inline-size; }
+
+  /* All sizes are in cqw: 1cqw = 1% of the figure width, so the figure scales as one piece. */
+  .panel { position:absolute; top:2.6cqw; }
+  .panel.left { left:4cqw; width:40cqw; }
+  .panel.right { left:52cqw; width:44cqw; }
+  .titles { position:relative; height:5.4cqw; }
+  .titleset { position:absolute; left:0; top:0; width:100%; }
+  .ptitle { font-size:2.1cqw; font-weight:bold; line-height:1.2; white-space:nowrap; }
+  .psub { font-size:1.6cqw; line-height:1.3; color:var(--ink); white-space:nowrap; }
+  .psub.ours { color:var(--purple); font-weight:bold; }
+  .codebox { position:relative; height:31.2cqw; background:var(--box); border:1px solid var(--boxline); border-radius:.6cqw; overflow:hidden; }
+  .code { position:absolute; inset:0; padding-top:1.65cqw; font-family:"Courier New", Courier, ui-monospace, monospace; font-size:1.75cqw; color:var(--ink); }
+  .code.hidden { visibility:hidden; }
+  .line { height:3.1cqw; line-height:3.1cqw; white-space:pre; }
+  .line.fail { background:var(--fail); box-shadow:inset .35cqw 0 0 var(--failbar); }
+  .tok { display:inline-block; }
+  .mode-layer { position:absolute; inset:0; opacity:0; }
+  .shade { position:absolute; left:0; right:0; opacity:0; }
+  .shade.red { background:var(--fail); box-shadow:inset .35cqw 0 0 var(--failbar); }
+  .shade.loss { background:var(--loss); box-shadow:inset .35cqw 0 0 var(--lossbar); }
+  .sp { position:absolute; left:0; top:0; white-space:pre; height:3.1cqw; line-height:3.1cqw; font-family:"Courier New", Courier, ui-monospace, monospace; font-size:1.75cqw; will-change:transform,opacity; }
+  .sp.new { color:var(--orange); font-weight:bold; }
+
+  .arrow { position:absolute; left:45cqw; top:22.1cqw; width:6cqw; height:3cqw; }
+  .arrow svg { display:block; width:100%; height:100%; overflow:visible; }
+
+  .legend { position:absolute; left:0; width:100%; top:41.3cqw; display:flex; justify-content:center; gap:3.2cqw; font-size:1.5cqw; line-height:1.6cqw; white-space:nowrap; }
+  .legend .sw { display:inline-block; width:1.5cqw; height:1.2cqw; margin-right:.6cqw; vertical-align:-.15cqw; }
+  .legend .sw.red { background:var(--fail); box-shadow:inset .3cqw 0 0 var(--failbar); }
+  .legend .sw.loss { background:var(--loss); box-shadow:inset .3cqw 0 0 var(--lossbar); }
+  .legend code { font-family:"Courier New", Courier, monospace; font-size:1.4cqw; font-weight:bold; }
+
+  .results { position:absolute; left:4cqw; width:92cqw; top:45.3cqw; padding-top:1.9cqw; border-top:1px solid #e4e4ea; display:grid; grid-template-columns:repeat(3,1fr); column-gap:3.4cqw; }
+  .res { opacity:.32; }
+  .rtitle { font-size:1.85cqw; font-weight:bold; line-height:1.2; margin-bottom:1.1cqw; white-space:nowrap; }
+  .res.ours .rtitle { color:var(--purple); }
+  .row { display:grid; grid-template-columns:13.6cqw 1fr 6.8cqw; align-items:center; column-gap:.8cqw; height:2.9cqw; font-size:1.6cqw; white-space:nowrap; }
+  .track { display:block; height:1.3cqw; background:#f0f0f3; border-radius:.2cqw; overflow:hidden; }
+  .bar { display:block; height:100%; width:0; }
+  .bar.dist { background:#e39a63; }
+  .bar.loss { background:#8f73bd; }
+  .num { font-weight:bold; }
+  .num small { font-weight:normal; font-size:1.35cqw; }
+
+  .controls { position:fixed; left:50%; right:auto; bottom:8px; transform:translateX(-50%); display:flex; align-items:center; z-index:5; opacity:.7; transition:opacity .15s; }
+  .controls:hover,.controls:focus-within { opacity:1; }
+  .controls button { display:grid; place-items:center; width:30px; height:30px; color:#4b3a6b; border:1px solid #d6cfe3; background:#fff; border-radius:5px; cursor:pointer; }
+  .controls button:hover { background:#f5f1fa; }
+  .controls button:focus-visible { outline:2px solid #5b3c88; outline-offset:2px; }
+  .controls svg { display:block; width:16px; height:16px; fill:currentColor; }
+  @media(max-width:600px) { .controls { bottom:4px; transform:translateX(-50%) scale(.83); transform-origin:center bottom; } }
+</style>
+</head>
+<body>
+<main class="teaser" role="group" aria-label="Animated teaser: one failed program is compared with three training targets. Aligning it to a reference answer rewrites 114 of 137 tokens. A verified repair differs by only 10 tokens, but full-rewrite training puts loss on all 54. VEDI puts loss only on the 10 changed tokens.">
+  <div class="panel left">
+    <div class="titles"><div class="titleset">
+      <div class="ptitle">Student failure</div>
+      <div class="psub">fails execution &middot; 50 tokens</div>
+    </div></div>
+    <div class="codebox"><div class="code" id="source"></div></div>
+  </div>
+
+  <div class="arrow" aria-hidden="true">
+    <svg viewBox="0 0 60 30"><path d="M4 15 H48" fill="none" stroke="#9a9aa5" stroke-width="2.2" stroke-linecap="round"/><path d="M41 7 L51 15 L41 23" fill="none" stroke="#9a9aa5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </div>
+
+  <div class="panel right">
+    <div class="titles" id="titles">
+      <div class="titleset" style="opacity:0"><div class="ptitle">(a) Reference, full rewrite</div><div class="psub">written without seeing the failure</div></div>
+      <div class="titleset" style="opacity:0"><div class="ptitle">(b) Repair, full rewrite</div><div class="psub">verified teacher repair</div></div>
+      <div class="titleset" style="opacity:0"><div class="ptitle">(c) Repair, edit transition</div><div class="psub ours">VEDI (ours)</div></div>
+    </div>
+    <div class="codebox" id="stage"></div>
+  </div>
+
+  <div class="legend" aria-hidden="true">
+    <span><i class="sw red"></i>failure location</span>
+    <span><i class="sw loss"></i>loss-eligible token</span>
+    <span><code style="color:#d9601a">orange</code>: differs from failure</span>
+    <span><code style="color:#a9a9b3">gray</code>: preserved, no loss</span>
+  </div>
+
+  <div class="results" id="results" aria-hidden="true">
+    <div class="res"><div class="rtitle">(a) Reference, full rewrite</div>
+      <div class="row"><span>distance from failure</span><span class="track"><span class="bar dist"></span></span><span class="num"></span></div>
+      <div class="row"><span>loss-eligible tokens</span><span class="track"><span class="bar loss"></span></span><span class="num"></span></div></div>
+    <div class="res"><div class="rtitle">(b) Repair, full rewrite</div>
+      <div class="row"><span>distance from failure</span><span class="track"><span class="bar dist"></span></span><span class="num"></span></div>
+      <div class="row"><span>loss-eligible tokens</span><span class="track"><span class="bar loss"></span></span><span class="num"></span></div></div>
+    <div class="res ours"><div class="rtitle">(c) Repair, edit transition (VEDI)</div>
+      <div class="row"><span>distance from failure</span><span class="track"><span class="bar dist"></span></span><span class="num"></span></div>
+      <div class="row"><span>loss-eligible tokens</span><span class="track"><span class="bar loss"></span></span><span class="num"></span></div></div>
+  </div>
+
+  <div class="controls"><button id="toggle" type="button" aria-label="Pause animation" title="Pause animation"><svg id="pause-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="3" height="12" rx=".5"/><rect x="10" y="2" width="3" height="12" rx=".5"/></svg><svg id="play-icon" viewBox="0 0 16 16" aria-hidden="true" style="display:none"><path d="M 4 2.5 L 13 8 L 4 13.5 Z"/></svg></button></div>
+</main>
+<script>
+(() => {
+  'use strict';
+  const $=id=>document.getElementById(id);
+  const clamp=x=>Math.max(0,Math.min(1,x));
+  const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
+  const hexToRgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+  const mix=(a,b,t)=>'#'+hexToRgb(a).map((v,i)=>Math.round(v+(hexToRgb(b)[i]-v)*clamp(t)).toString(16).padStart(2,'0')).join('');
+  const C={ink:'#2b2b33',gray:'#a9a9b3'};
+
+  // The programs of Figure 1. Each line is [indent level, tokens].
+  // A leading "+" marks a token that differs from the failure; "~" joins it to the previous token without a space.
+  const FAILURE=[
+    [0,['t','=','int(input())']],
+    [0,['for','_','in','range(','~t','~):']],
+    [1,['a, b','=','map(int, input())']],
+    [1,['while','a','!=','b','~:']],
+    [2,['a','=','a','//','2']],
+    [2,['b','=','b','//','2']],
+    [1,['print(a)']]];
+  const FAIL_LINES=[4,5];
+  const REFERENCE=[
+    [0,['+test','=','int(input())']],
+    [0,['for','+i','in','range(','+~test','~):']],
+    [1,['a, b','=','+[int(x) for ...]']],
+    [1,['+p1 = a']],
+    [1,['+p2 = b']],
+    [1,['while','+p1','!=','+p2','~:']],
+    [2,['+if p1 > p2:']],
+    [3,['+if p1 % 2 == 0:']],
+    [4,['+p1 /= 2','+···']]];
+  const REPAIR=[
+    FAILURE[0],FAILURE[1],FAILURE[2],FAILURE[3],
+    [2,['+if a > b:']],
+    [3,['a','=','a','//','2']],
+    [2,['+else:']],
+    [3,['b','=','b','//','2']],
+    [1,['print(a)']]];
+  // Token counts reported in the paper (the model's own tokenizer, which also counts whitespace).
+  const MODES=[
+    {target:REFERENCE, shadeAll:true,  grayKept:false, dist:114, loss:137, all:true},
+    {target:REPAIR,    shadeAll:true,  grayKept:false, dist:10,  loss:54,  all:true},
+    {target:REPAIR,    shadeAll:false, grayKept:true,  dist:10,  loss:10,  all:false}];
+  const SCALE=137;
+
+  const el=(cls,parent)=>{const e=document.createElement('div');e.className=cls;if(parent)parent.appendChild(e);return e;};
+  function parse(raw){let isNew=false,glue=false,text=raw;if(text[0]==='+'){isNew=true;text=text.slice(1);}if(text[0]==='~'){glue=true;text=text.slice(1);}return {text,isNew,glue};}
+  // Lay the code out with ordinary text flow, one span per token, so positions can be measured.
+  function layout(root,lines,hidden){
+    const box=el('code'+(hidden?' hidden':''),root),toks=[],lineEls=[];
+    lines.forEach(([indent,raw],li)=>{
+      const line=el('line',box);line.style.paddingLeft=`calc(1.8cqw + ${indent*2}ch)`;lineEls.push(line);
+      raw.map(parse).forEach((t,i)=>{
+        if(i&&!t.glue)line.appendChild(document.createTextNode(' '));
+        const span=document.createElement('span');span.className='tok';span.textContent=t.text;line.appendChild(span);
+        toks.push({...t,span,line:li});
+      });
+    });
+    return {box,toks,lineEls};
+  }
+
+  // Left panel: the failure itself, with the failing lines marked.
+  const source=layout($('source'),FAILURE,false);
+  FAIL_LINES.forEach(i=>source.lineEls[i].classList.add('fail'));
+
+  // Right panel: one layer per target. Tokens kept from the failure glide to their new place,
+  // removed tokens fade out, and new tokens fade in.
+  function createMorph(stage,mode){
+    const layer=el('mode-layer',stage);
+    const a=layout(layer,FAILURE,true),b=layout(layer,mode.target,true);
+    const shades=el('',layer),sprites=el('',layer);
+    const pairs=[];let j=0;
+    b.toks.forEach((t,ti)=>{
+      if(t.isNew)return;
+      while(j<a.toks.length&&a.toks[j].text!==t.text)j++;
+      if(j>=a.toks.length){console.error('teaser: kept token has no source',t.text);return;}
+      pairs.push([j,ti]);j++;
+    });
+    const usedA=new Set(pairs.map(p=>p[0]));
+    const sprite=(text,cls)=>{const e=document.createElement('span');e.className='sp'+(cls?' '+cls:'');e.textContent=text;sprites.appendChild(e);return e;};
+    const kept=pairs.map(([s,t])=>({s,t,el:sprite(a.toks[s].text)}));
+    const removed=a.toks.map((t,s)=>usedA.has(s)?null:{s,el:sprite(t.text)}).filter(Boolean);
+    const added=b.toks.map((t,ti)=>t.isNew?{t:ti,el:sprite(t.text,'new')}:null).filter(Boolean);
+    const red=FAIL_LINES.map(i=>({i,el:el('shade red',shades)}));
+    const lineIsNew=b.lineEls.map((_,li)=>b.toks.filter(t=>t.line===li).every(t=>t.isNew));
+    const loss=b.lineEls.map((_,li)=>(mode.shadeAll||lineIsNew[li])?{i:li,el:el('shade loss',shades)}:null).filter(Boolean);
+    let from=[],to=[],state=[0,0,0];
+    function measure(){
+      const p=stage.getBoundingClientRect();
+      if(!p.width)return;
+      const pos=t=>{const r=t.span.getBoundingClientRect();return {x:r.left-p.left,y:r.top-p.top};};
+      from=a.toks.map(pos);to=b.toks.map(pos);
+      const place=(lineEls,{i,el})=>{const r=lineEls[i].getBoundingClientRect();el.style.top=(r.top-p.top).toFixed(2)+'px';el.style.height=(r.height+.6).toFixed(2)+'px';};
+      red.forEach(s=>place(a.lineEls,s));loss.forEach(s=>place(b.lineEls,s));
+      render(...state);
+    }
+    const put=(e,x,y,alpha)=>{e.style.transform=`translate(${x.toFixed(2)}px,${y.toFixed(2)}px)`;e.style.opacity=alpha.toFixed(3);};
+    function render(p,shade,alpha){
+      state=[p,shade,alpha];layer.style.opacity=alpha.toFixed(3);
+      if(alpha<=0||!from.length)return;
+      const ease=smooth(p),rise=parseFloat(getComputedStyle(stage).height)*.02;
+      const keptColor=mode.grayKept?mix(C.ink,C.gray,shade):C.ink;
+      kept.forEach(({s,t,el})=>{const q=from[s],r=to[t];put(el,q.x+(r.x-q.x)*ease,q.y+(r.y-q.y)*ease,1);el.style.color=keptColor;});
+      removed.forEach(({s,el})=>{const q=from[s],start=.02+.45*s/Math.max(1,a.toks.length-1),f=smooth((p-start)/.28);put(el,q.x,q.y-rise*f,1-f);});
+      added.forEach(({t,el})=>{const r=to[t],start=.30+.40*t/Math.max(1,b.toks.length-1),f=smooth((p-start)/.28);put(el,r.x,r.y+rise*(1-f),f);});
+      red.forEach(({el})=>{el.style.opacity=(1-smooth(p/.35)).toFixed(3);});
+      loss.forEach(({el},k)=>{el.style.opacity=smooth((shade-.5*k/Math.max(1,loss.length-1))/.5).toFixed(3);});
+    }
+    return {measure,render};
+  }
+
+  const stage=$('stage'),titles=[...$('titles').children],cols=[...$('results').children];
+  const modes=MODES.map((m,i)=>{
+    const col=cols[i],bars=col.querySelectorAll('.bar'),nums=col.querySelectorAll('.num');
+    return {...m,morph:createMorph(stage,m),title:titles[i],col,bars,nums};
+  });
+  const measureAll=()=>modes.forEach(m=>m.morph.measure());
+
+  const SEG=4.8,HOLD=2.4,duration=3*SEG+HOLD;
+  function draw(t){
+    const end=1-smooth((t-(duration-.5))/.5);
+    modes.forEach((m,i)=>{
+      const u=t-i*SEG;
+      const vis=smooth(u/.4)*(i<2?1-smooth((u-(SEG-.4))/.4):end);
+      m.morph.render(smooth((u-.8)/1.8),smooth((u-2.3)/.9),vis);
+      m.title.style.opacity=vis.toFixed(3);
+      const c=smooth((u-2.9)/.8)*end;
+      m.col.style.opacity=(.32+.68*smooth(u/.4)*end).toFixed(3);
+      [m.dist,m.loss].forEach((value,k)=>{
+        m.bars[k].style.width=(100*value*c/SCALE).toFixed(2)+'%';
+        m.nums[k].innerHTML=c>.02?Math.round(value*c)+(k===1&&m.all&&c>.98?' <small>(all)</small>':''):'';
+      });
+    });
+  }
+
+  let clock=0,playing=true,last=null;
+  const toggle=$('toggle');
+  function setPlaying(on){
+    playing=on;
+    $('pause-icon').style.display=playing?'block':'none';
+    $('play-icon').style.display=playing?'none':'block';
+    const label=playing?'Pause animation':'Play animation';
+    toggle.setAttribute('aria-label',label);toggle.setAttribute('title',label);
+  }
+  function tick(now){if(last!==null&&playing)clock=(clock+Math.min((now-last)/1000,.08))%duration;last=now;draw(clock);requestAnimationFrame(tick);}
+  toggle.addEventListener('click',()=>setPlaying(!playing));
+  // Viewers who ask for reduced motion get the finished comparison, paused; Play still works.
+  if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){clock=duration-.8;setPlaying(false);}
+
+  measureAll();
+  if(typeof ResizeObserver!=='undefined')new ResizeObserver(measureAll).observe(stage);
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(measureAll);
+  draw(clock);requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
