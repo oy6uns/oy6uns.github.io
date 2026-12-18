@@ -503,9 +503,6 @@ button:focus-visible {
 }
 
 .pub-thumb.is-empty {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 16 / 10;
   color: var(--faint);
   font-family: var(--mono);
   font-size: 11px;
