@@ -455,11 +455,14 @@ button:focus-visible {
   gap: 28px;
 }
 
+/* The figure and the citation are centred on each other, so a short citation
+   does not hang from the top edge of its figure and a long one does not
+   leave the figure stranded above it. */
 .pub {
   display: grid;
   grid-template-columns: 236px 1fr;
   gap: 26px;
-  align-items: start;
+  align-items: center;
 }
 
 /* Every thumbnail is the same fixed box so the list reads as an even column.
@@ -971,32 +974,49 @@ button:focus-visible {
 
 /* ------------------------------------------------------- visitor map -- */
 
-/* The widget draws a fixed-colour image, so it sits in the same white card
-   as the publication figures and dims with them in dark mode. */
-.visitor-map {
-  display: flex;
-  justify-content: center;
-  margin-top: 64px;
+/* The map sits in the footer row, between the copyright and the clock. The
+   widget only draws itself 300px wide with a 139px minimum height, so it is
+   rendered at that size and scaled to half inside a clipped box. */
+.footer-inner.has-map {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  padding-block: 12px;
 }
 
-.visitor-map-card {
-  max-width: 100%;
-  padding: 10px;
+.footer-inner.has-map .footer-clock {
+  justify-self: end;
+}
+
+.footer-map {
+  width: 150px;
+  height: 74px;
   border: 1px solid var(--thumb-border);
-  border-radius: var(--radius);
+  border-radius: 6px;
   background: #ffffff;
-  box-shadow: var(--thumb-shadow);
-  line-height: 0;
   overflow: hidden;
 }
 
-.visitor-map-card img,
-.visitor-map-card canvas {
-  display: block;
-  max-width: 100%;
-  height: auto;
+.footer-map-scale {
+  width: 300px;
+  line-height: 0;
+  transform: scale(0.5);
+  transform-origin: 0 0;
 }
 
-:root[data-theme="dark"] .visitor-map-card {
+:root[data-theme="dark"] .footer-map {
   filter: brightness(0.9) contrast(1.02);
+}
+
+@media (max-width: 720px) {
+  /* Three items do not fit one phone-width line: the map drops below. */
+  .footer-inner.has-map {
+    grid-template-columns: 1fr auto;
+    row-gap: 12px;
+  }
+
+  .footer-inner.has-map .footer-map {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: center;
+  }
 }
