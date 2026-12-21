@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="description"
-        content="Learning from Failures: Verified Edit Distillation (VEDI) - post-training variable-length diffusion language models on verified edits of their own failures.">
+        content="Learning from Failures: Verified Edit Distillation (VEDI) - post-training diffusion language models on verified edits of their own failures.">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Learning from Failures: Verified Edit Distillation for Variable-Length Diffusion Language Models</title>
 
@@ -129,7 +129,7 @@
               Accepted to ICLR 2027! 🎉
             </div>
             <div class="is-size-5 mt-3">
-                <span class="has-text-weight-bold">TLDR:</span> A fix for a failed program rarely has the same length as the failure, so standard masked training has to treat the fix as a brand-new answer. VEDI lines up each of the model's own failures with a verified repair and trains the model only on what to keep, change, delete, and insert.
+                <span class="has-text-weight-bold">TLDR:</span> A fix for a failed program rarely has the same length as the failure, so standard masked training has to treat the fix as a brand-new answer. VEDI lines up each of the model's own failures with a verified repair and trains the model only on what to keep, change, delete, and insert. The same training also helps fixed-length diffusion models.
               </div>
           </div>
         </div>
@@ -340,7 +340,49 @@
           </p>
 
           <p>
-            With the failure available in both arms, VEDI-Min still exceeds Repair SFT + Draft on HumanEval+ by <b>6.34</b> and <b>5.03</b> points. The advantage is clearest on the HumanEval family: on DreamOn, Repair SFT + Draft is higher on MBPP and about equal on MBPP+. Minimum-edit and random repair selection trade places across benchmarks. VEDI is also effective on fixed-length backbones: on Dream-Coder and DiffuCoder, it is again the highest trained arm on all five suites.
+            With the failure available in both arms, VEDI-Min still exceeds Repair SFT + Draft on HumanEval+ by <b>6.34</b> and <b>5.03</b> points. The advantage is clearest on the HumanEval family: on DreamOn, Repair SFT + Draft is higher on MBPP and about equal on MBPP+. Minimum-edit and random repair selection trade places across benchmarks.
+          </p>
+        </div>
+
+        <h3 class="title is-4">Beyond Variable-Length Backbones</h3>
+        <div class="content has-text-justified">
+          <p>
+            VEDI's edit supervision <b>does not require the backbone to insert or delete tokens</b>. The edit labels are used only as a training signal: the selector reads the failed draft and predicts Keep, Remask, or Delete for each token and Insert for each gap, but the model never has to carry out an insertion or a deletion. Reconstruction is done in the coordinates of the repair, so deleted tokens do not appear on the canvas, and remasked or inserted spans become as many mask positions as the repair has tokens there.
+          </p>
+
+          <p>
+            We apply the same pipeline to two fixed-length diffusion code models, Dream-Coder (7B) and DiffuCoder (7B). Failures are sampled from each model, repaired by the same teacher, and aligned in the same way. Repairs change length here too: 93.2% and 92.0% of the verified transitions do.
+          </p>
+
+          <div class="table-wrap">
+            <table class="results">
+              <thead>
+                <tr><th>Method</th><th>TACO</th><th>HumanEval</th><th>HumanEval+</th><th>MBPP</th><th>MBPP+</th></tr>
+              </thead>
+              <tbody>
+                <tr class="group"><td colspan="6">Dream-Coder (7B)</td></tr>
+                <tr><td>Base</td><td>4.86</td><td>63.41</td><td>58.54</td><td>74.60</td><td>61.90</td></tr>
+                <tr><td>Reference SFT</td><td>4.23<span class="sd">&plusmn;0.25</span><span class="d neg">&minus;0.63</span></td><td>60.98<span class="sd">&plusmn;3.23</span><span class="d neg">&minus;2.43</span></td><td>57.72<span class="sd">&plusmn;3.57</span><span class="d neg">&minus;0.82</span></td><td>70.63<span class="sd">&plusmn;0.26</span><span class="d neg">&minus;3.97</span></td><td>58.02<span class="sd">&plusmn;0.55</span><span class="d neg">&minus;3.88</span></td></tr>
+                <tr><td>T-S SFT</td><td>3.94<span class="sd">&plusmn;0.90</span><span class="d neg">&minus;0.92</span></td><td>59.96<span class="sd">&plusmn;1.53</span><span class="d neg">&minus;3.45</span></td><td>56.30<span class="sd">&plusmn;2.75</span><span class="d neg">&minus;2.24</span></td><td>73.19<span class="sd">&plusmn;1.33</span><span class="d neg">&minus;1.41</span></td><td>59.79<span class="sd">&plusmn;1.65</span><span class="d neg">&minus;2.11</span></td></tr>
+                <tr><td>Repair SFT</td><td>5.60<span class="sd">&plusmn;0.43</span><span class="d pos">+0.74</span></td><td>61.38<span class="sd">&plusmn;2.54</span><span class="d neg">&minus;2.03</span></td><td>57.93<span class="sd">&plusmn;2.66</span><span class="d neg">&minus;0.61</span></td><td>73.90<span class="sd">&plusmn;0.67</span><span class="d neg">&minus;0.70</span></td><td>60.67<span class="sd">&plusmn;1.00</span><span class="d neg">&minus;1.23</span></td></tr>
+                <tr class="ours sep"><td>VEDI</td><td><b>6.48</b><span class="sd">&plusmn;0.12</span><span class="d pos">+1.62</span></td><td><b>68.09</b><span class="sd">&plusmn;2.14</span><span class="d pos">+4.68</span></td><td><b>63.41</b><span class="sd">&plusmn;1.06</span><span class="d pos">+4.87</span></td><td><b>73.99</b><span class="sd">&plusmn;1.25</span><span class="d neg">&minus;0.61</span></td><td><b>61.20</b><span class="sd">&plusmn;0.61</span><span class="d neg">&minus;0.70</span></td></tr>
+                <tr class="group"><td colspan="6">DiffuCoder (7B)</td></tr>
+                <tr><td>Base</td><td>4.98</td><td>73.78</td><td>72.56</td><td>70.37</td><td>57.67</td></tr>
+                <tr><td>Reference SFT</td><td>4.65<span class="sd">&plusmn;0.63</span><span class="d neg">&minus;0.33</span></td><td>71.14<span class="sd">&plusmn;1.27</span><span class="d neg">&minus;2.64</span></td><td>68.09<span class="sd">&plusmn;0.93</span><span class="d neg">&minus;4.47</span></td><td>74.43<span class="sd">&plusmn;1.86</span><span class="d pos">+4.06</span></td><td>62.61<span class="sd">&plusmn;1.30</span><span class="d pos">+4.94</span></td></tr>
+                <tr><td>T-S SFT</td><td>4.86<span class="sd">&plusmn;0.87</span><span class="d neg">&minus;0.12</span></td><td>69.11<span class="sd">&plusmn;2.31</span><span class="d neg">&minus;4.67</span></td><td>65.45<span class="sd">&plusmn;2.82</span><span class="d neg">&minus;7.11</span></td><td>74.34<span class="sd">&plusmn;0.70</span><span class="d pos">+3.97</span></td><td>62.79<span class="sd">&plusmn;1.07</span><span class="d pos">+5.12</span></td></tr>
+                <tr><td>Repair SFT</td><td>5.48<span class="sd">&plusmn;1.32</span><span class="d pos">+0.50</span></td><td>71.95<span class="sd">&plusmn;1.06</span><span class="d neg">&minus;1.83</span></td><td>67.68<span class="sd">&plusmn;1.06</span><span class="d neg">&minus;4.88</span></td><td>75.40<span class="sd">&plusmn;0.70</span><span class="d pos">+5.03</span></td><td>63.67<span class="sd">&plusmn;1.59</span><span class="d pos">+6.00</span></td></tr>
+                <tr class="ours sep"><td>VEDI</td><td><b>6.72</b><span class="sd">&plusmn;0.45</span><span class="d pos">+1.74</span></td><td><b>77.24</b><span class="sd">&plusmn;0.35</span><span class="d pos">+3.46</span></td><td><b>73.37</b><span class="sd">&plusmn;0.35</span><span class="d pos">+0.81</span></td><td><b>76.46</b><span class="sd">&plusmn;0.70</span><span class="d pos">+6.09</span></td><td><b>65.34</b><span class="sd">&plusmn;0.53</span><span class="d pos">+7.67</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div style="text-align:center; margin: 0 0 24px;">
+            <figcaption style="color:#6b7280; font-size: 0.9rem; margin-top: 8px;">
+              Pass@1 (%) on two fixed-length diffusion backbones. Trained arms report the mean &plusmn; standard deviation over three seeds; the second line is the change from Base in percentage points. Bold marks the highest trained arm. T-S SFT is SFT on a solution the teacher writes without seeing the failure.
+            </figcaption>
+          </div>
+
+          <p>
+            On both models, <b>VEDI is the highest trained arm on all five suites</b>, and it is the only arm above Base on HumanEval and HumanEval+. Its HumanEval+ margin over Repair SFT is 5.48 points on Dream-Coder and 5.69 on DiffuCoder. The gain is not uniform: on Dream-Coder, every trained arm is below Base on MBPP and MBPP+, and VEDI loses the least (0.61 and 0.70 points).
           </p>
         </div>
 
@@ -430,10 +472,10 @@
 
         <div class="content has-text-justified">
           <p>
-            VEDI turns execution-verified repairs of a model's own failures into supervision over <b>what to preserve, replace, delete, and insert</b>. Across two variable-length diffusion backbones, it improves over Base on every benchmark and gives the largest average gain among the compared training methods. Targets written without seeing the failure, whether a reference or a teacher solution, and synthetic corruptions all fall short of it. Together, these results suggest that <b>verified, failure-specific edit transitions</b> are a more effective post-training signal than learning only from successful endpoints.
+            VEDI turns execution-verified repairs of a model's own failures into supervision over <b>what to preserve, replace, delete, and insert</b>. Across two variable-length diffusion backbones, it improves over Base on every benchmark and gives the largest average gain among the compared training methods. The same supervision also helps two fixed-length models, so it does not depend on the backbone being able to insert or delete tokens. Targets written without seeing the failure, whether a reference or a teacher solution, and synthetic corruptions all fall short of it. Together, these results suggest that <b>verified, failure-specific edit transitions</b> are a more effective post-training signal than learning only from successful endpoints.
           </p>
           <p>
-            Some limits remain. All experiments use a single teacher and models of 7B to 8B, and we study only code generation; other domains would need another way to validate repairs and a suitable alignment. Verified repairs are skewed toward easier problems, and VEDI changes little on the hardest ones. We also use a fixed offline collection of failures and repairs, and do not test whether refreshing it as the student changes brings further gains.
+            Some limits remain. To our knowledge, FlexMDM and DreamOn are the only publicly released variable-length diffusion code models; we evaluate both and add two fixed-length models. All experiments use a single teacher and models of 7B to 8B, and we study only code generation; other domains would need another way to validate repairs and a suitable alignment. Verified repairs are skewed toward easier problems, and VEDI changes little on the hardest ones. We also use a fixed offline collection of failures and repairs, and do not test whether refreshing it as the student changes brings further gains.
           </p>
         </div>
       </div>
