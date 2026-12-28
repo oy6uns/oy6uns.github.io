@@ -57,25 +57,50 @@ if (clock) {
 
 /* bibtex ----------------------------------------------------------------- */
 
+const CHECK_ICON =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>';
+
 document.querySelectorAll(".pub-links a.is-bib").forEach((chip) => {
-  const block = document.getElementById(chip.getAttribute("aria-controls"));
-  if (!block) return;
+  const panel = document.getElementById(chip.getAttribute("aria-controls"));
+  if (!panel) return;
   chip.addEventListener("click", (event) => {
     event.preventDefault();
-    block.hidden = !block.hidden;
-    chip.setAttribute("aria-expanded", String(!block.hidden));
+    const open = !panel.classList.contains("open");
+    panel.classList.toggle("open", open);
+    panel.inert = !open;
+    chip.setAttribute("aria-expanded", String(open));
   });
 });
 
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.style.position = "fixed";
+    area.style.left = "-999999px";
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    area.remove();
+    return ok;
+  }
+}
+
 document.querySelectorAll(".bib-copy").forEach((button) => {
+  const original = button.innerHTML;
+  let timer;
   button.addEventListener("click", async () => {
-    const text = button.parentElement.querySelector("code").textContent;
-    try {
-      await navigator.clipboard.writeText(text);
-      button.textContent = "Copied";
-    } catch {
-      button.textContent = "Select and copy";
-    }
-    window.setTimeout(() => (button.textContent = "Copy"), 1600);
+    const text = button.closest(".bib-box").querySelector("code").textContent;
+    if (!(await copyText(text))) return;
+    window.clearTimeout(timer);
+    button.classList.add("done");
+    button.innerHTML = `${CHECK_ICON}Copied!`;
+    timer = window.setTimeout(() => {
+      button.classList.remove("done");
+      button.innerHTML = original;
+    }, 2000);
   });
 });

@@ -34,6 +34,9 @@
   --warm-soft: rgba(176, 58, 43, 0.10);
   --neutral: #3f4752;
   --neutral-soft: rgba(63, 71, 82, 0.09);
+  --bib: #0e7f99;
+  --bib-soft: rgba(14, 127, 153, 0.11);
+  --ok: #16a34a;
 
   --avatar-bg: #f0f1f3;
   --thumb-border: #e3e6ea;
@@ -77,6 +80,9 @@
   --warm-soft: rgba(238, 146, 128, 0.14);
   --neutral: #b4bdc8;
   --neutral-soft: rgba(180, 189, 200, 0.13);
+  --bib: #6cc5d8;
+  --bib-soft: rgba(108, 197, 216, 0.14);
+  --ok: #4ade80;
 
   --avatar-bg: #22262c;
   --thumb-border: rgba(255, 255, 255, 0.14);
@@ -600,13 +606,30 @@ button:focus-visible {
   font-size: 11.5px;
   font-weight: 700;
   line-height: 1.5;
-  transition: filter 140ms ease, border-color 140ms ease;
+  transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
 
-.pub-links a:hover {
-  border-color: var(--chip-ink);
-  color: var(--chip-ink);
-  filter: saturate(1.15);
+/* Hovering fills the chip with its ink and lifts it a little. An open BibTeX
+   chip keeps that look for as long as its panel is showing. */
+.pub-links a:hover,
+.pub-links a:focus-visible,
+.pub-links a[aria-expanded="true"] {
+  background: var(--chip-ink);
+  color: var(--bg);
+  box-shadow: 0 3px 8px -2px color-mix(in srgb, var(--chip-ink) 55%, transparent);
+  transform: translateY(-1px);
+}
+
+.pub-links a:active {
+  box-shadow: none;
+  transform: translateY(0);
+}
+
+.pub-links a:hover svg.ico-arxiv path,
+.pub-links a:focus-visible svg.ico-arxiv path,
+.pub-links a:hover svg.ico-arxiv line,
+.pub-links a:focus-visible svg.ico-arxiv line {
+  stroke: currentColor;
 }
 
 .pub-links svg {
@@ -643,7 +666,7 @@ button:focus-visible {
 .pub-links .is-pdf   { --chip-ink: var(--warm);    --chip-tint: var(--warm-soft); }
 .pub-links .is-arxiv { --chip-ink: var(--warm);    --chip-tint: var(--warm-soft); }
 .pub-links .is-code  { --chip-ink: var(--neutral); --chip-tint: var(--neutral-soft); }
-.pub-links .is-bib   { --chip-ink: var(--neutral); --chip-tint: var(--neutral-soft); }
+.pub-links .is-bib   { --chip-ink: var(--bib);     --chip-tint: var(--bib-soft); }
 
 /* ----------------------------------------------------------- preprints -- */
 
@@ -1023,45 +1046,90 @@ button:focus-visible {
 
 /* ------------------------------------------------------------- bibtex -- */
 
+/* The panel opens by growing a grid row from 0 to its natural height. */
 .bib-block {
-  position: relative;
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-top: 0;
+  opacity: 0;
+  transition: grid-template-rows 250ms ease, opacity 200ms ease, margin-top 250ms ease;
+}
+
+.bib-block.open {
+  grid-template-rows: 1fr;
   margin-top: 10px;
+  opacity: 1;
+}
+
+.bib-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.bib-box {
+  position: relative;
   border: 1px solid var(--hairline-strong);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--bg-soft);
 }
 
-.bib-block[hidden] {
-  display: none;
-}
-
-.bib-block pre {
+.bib-box pre {
+  max-height: 320px;
   margin: 0;
-  padding: 12px 14px;
-  overflow-x: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  padding: 10px 84px 10px 12px;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 11.5px;
-  line-height: 1.55;
-  color: var(--neutral);
+  line-height: 1.5;
+  color: var(--text);
+  white-space: pre;
 }
 
 .bib-copy {
   position: absolute;
   top: 6px;
   right: 6px;
-  padding: 2px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
   border: 1px solid var(--hairline-strong);
-  border-radius: 5px;
+  border-radius: 4px;
   background: var(--bg);
-  color: var(--neutral);
+  color: var(--muted);
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
+  line-height: 1.4;
   cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease;
 }
 
-.bib-copy:hover {
-  border-color: var(--neutral);
+.bib-copy svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bib-copy:hover,
+.bib-copy:focus-visible {
+  background: color-mix(in srgb, var(--accent) 6%, var(--bg));
+  color: var(--accent);
+}
+
+.bib-copy.done {
+  color: var(--ok);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bib-block,
+  .pub-links a {
+    transition: none;
+  }
 }
 
 .pub-body,
