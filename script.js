@@ -54,3 +54,28 @@ if (clock) {
   updateClock();
   window.setInterval(updateClock, 1000);
 }
+
+/* bibtex ----------------------------------------------------------------- */
+
+document.querySelectorAll(".pub-links a.is-bib").forEach((chip) => {
+  const block = document.getElementById(chip.getAttribute("aria-controls"));
+  if (!block) return;
+  chip.addEventListener("click", (event) => {
+    event.preventDefault();
+    block.hidden = !block.hidden;
+    chip.setAttribute("aria-expanded", String(!block.hidden));
+  });
+});
+
+document.querySelectorAll(".bib-copy").forEach((button) => {
+  button.addEventListener("click", async () => {
+    const text = button.parentElement.querySelector("code").textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      button.textContent = "Copied";
+    } catch {
+      button.textContent = "Select and copy";
+    }
+    window.setTimeout(() => (button.textContent = "Copy"), 1600);
+  });
+});
